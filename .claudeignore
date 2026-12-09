@@ -1,0 +1,22 @@
+# Entornos virtuales
+.venv/
+venv/
+
+# Cachés y bytecode
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Configuración de editores
+.vscode/
+.idea/
+
+# Historial de git
+.git/
+
+# Datos generados por la app (exportes viejos de reportes/gestor)
+*.csv
+*.txt
+!requirements.txt
