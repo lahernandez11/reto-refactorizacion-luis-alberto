@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Reportes de la tienda: inventario, ventas y mas vendidos."""
 
+import formulas
 import gestor
 
 # Por debajo de este numero de unidades un producto se marca como stock bajo
@@ -11,7 +12,7 @@ CANTIDAD_MAS_VENDIDOS = 3
 
 def hacer_cosa(v):
     # le da formato de dinero al numero
-    return "$" + str(round(v, gestor.DECIMALES_DINERO))
+    return "$" + str(round(v, formulas.DECIMALES_DINERO))
 
 
 def productos_stock_bajo():
@@ -45,7 +46,7 @@ def total_vendido():
     t = 0
     for v in gestor.VENTAS:
         t = t + v["total"]
-    return round(t, gestor.DECIMALES_DINERO)
+    return round(t, formulas.DECIMALES_DINERO)
 
 
 def mas_vendidos(n=CANTIDAD_MAS_VENDIDOS):
