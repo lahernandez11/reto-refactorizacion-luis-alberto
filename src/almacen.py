@@ -16,9 +16,8 @@ def guardar_datos(ruta):
     d["inventario"] = gestor.INVENTARIO
     d["ventas"] = gestor.VENTAS
     d["contador"] = gestor.contadorVentas
-    f = open(ruta, "w", encoding="utf-8")
-    json.dump(d, f, indent=SANGRIA_JSON, ensure_ascii=False)
-    f.close()
+    with open(ruta, "w", encoding="utf-8") as f:
+        json.dump(d, f, indent=SANGRIA_JSON, ensure_ascii=False)
     return True
 
 
@@ -30,14 +29,14 @@ def cargar_datos(ruta):
     if not os.path.exists(ruta):
         gestor.ultimo_error = "el archivo no existe"
         return False
-    f = open(ruta, "r", encoding="utf-8")
+    # ValueError cubre JSON mal formado (json.JSONDecodeError) y archivos
+    # que no son UTF-8 valido (UnicodeDecodeError)
     try:
-        d = json.load(f)
-    except Exception:
-        f.close()
+        with open(ruta, "r", encoding="utf-8") as f:
+            d = json.load(f)
+    except ValueError:
         gestor.ultimo_error = "archivo corrupto"
         return False
-    f.close()
     gestor.INVENTARIO.clear()
     for k in d["inventario"]:
         gestor.INVENTARIO[k] = d["inventario"][k]
