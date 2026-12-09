@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Modulo principal del gestor de inventario y ventas de "La Esquina".
 
 Aqui vive casi toda la logica del negocio. Historicamente este archivo
@@ -7,22 +6,25 @@ lo fueron parchando varias personas, asi que hay de todo un poco.
 
 from datetime import datetime
 
+import formulas
+
+FORMATO_FECHA_VENTA = "%Y-%m-%d %H:%M:%S"
+
 # ---------------------------------------------------------------
 # Estado global de la aplicacion (inventario, ventas y contadores)
 # ---------------------------------------------------------------
 INVENTARIO = {}
 VENTAS = []
-contadorVentas = 0
+contador_ventas = 0
 ultimo_error = ""
-MODO_DEBUG = False
 
 
 def reiniciar_sistema():
     """Borra todo el estado del sistema (inventario, ventas y folios)."""
-    global contadorVentas, ultimo_error
+    global contador_ventas, ultimo_error
     INVENTARIO.clear()
     VENTAS.clear()
-    contadorVentas = 0
+    contador_ventas = 0
     ultimo_error = ""
 
 
@@ -41,12 +43,12 @@ def agregarProducto(codigo, nombre, precio, stock):
     if stock < 0:
         ultimo_error = "stock invalido"
         return False
-    x = {}
-    x["codigo"] = codigo
-    x["nombre"] = nombre
-    x["precio"] = precio
-    x["stock"] = stock
-    INVENTARIO[codigo] = x
+    producto = {}
+    producto["codigo"] = codigo
+    producto["nombre"] = nombre
+    producto["precio"] = precio
+    producto["stock"] = stock
+    INVENTARIO[codigo] = producto
     return True
 
 
@@ -66,97 +68,108 @@ def actualizar_stock(codigo, cantidad):
     if codigo not in INVENTARIO:
         ultimo_error = "producto no existe"
         return False
-    aux = INVENTARIO[codigo]["stock"] + cantidad
-    if aux < 0:
+    nuevo_stock = INVENTARIO[codigo]["stock"] + cantidad
+    if nuevo_stock < 0:
         ultimo_error = "el stock no puede quedar negativo"
         return False
-    INVENTARIO[codigo]["stock"] = aux
+    INVENTARIO[codigo]["stock"] = nuevo_stock
     return True
 
 
 def buscarProducto(texto):
     # busca productos cuyo nombre contenga el texto (sin importar mayusculas)
-    temp2 = []
-    for k in INVENTARIO:
-        if texto.lower() in INVENTARIO[k]["nombre"].lower():
-            temp2.append(INVENTARIO[k])
-    return temp2
+    resultados = []
+    for codigo in INVENTARIO:
+        if texto.lower() in INVENTARIO[codigo]["nombre"].lower():
+            resultados.append(INVENTARIO[codigo])
+    return resultados
+
+
+def _validar_venta(codigo, cantidad):
+    """Valida los datos de una venta.
+
+    Regresa el producto del inventario si la venta procede; si no, regresa
+    None y deja el motivo en ultimo_error.
+    """
+    global ultimo_error
+    # los casos se revisan en orden: el primero que coincide decide el error
+    match codigo, cantidad:
+        case (None | ""), _:
+            ultimo_error = "codigo vacio"
+        case _ if codigo not in INVENTARIO:
+            ultimo_error = "producto no existe"
+        case _ if cantidad is None or not cantidad > 0:
+            ultimo_error = "cantidad invalida"
+        case _ if INVENTARIO[codigo]["stock"] < cantidad:
+            ultimo_error = "stock insuficiente"
+        case _:
+            return INVENTARIO[codigo]
+    return None
+
+
+def _armar_venta(folio, codigo, producto, cantidad, cliente, montos):
+    """Arma el registro (dict) de una venta con sus montos redondeados.
+
+    montos es la tupla (subtotal, descuento, impuesto, total).
+    """
+    subtotal, descuento, impuesto, total = montos
+    venta = {}
+    venta["folio"] = folio
+    venta["codigo"] = codigo
+    venta["nombre"] = producto["nombre"]
+    venta["cantidad"] = cantidad
+    venta["subtotal"] = round(subtotal, formulas.DECIMALES_DINERO)
+    venta["descuento"] = round(descuento, formulas.DECIMALES_DINERO)
+    venta["impuesto"] = round(impuesto, formulas.DECIMALES_DINERO)
+    venta["total"] = total
+    venta["cliente"] = cliente
+    venta["fecha"] = datetime.now().strftime(FORMATO_FECHA_VENTA)
+    return venta
+
+
+def _armar_ticket(venta, cantidad, descuento):
+    """Arma el ticket en texto plano de una venta.
+
+    descuento es el descuento sin redondear: la linea de descuento solo se
+    imprime si es mayor que cero.
+    """
+    ticket = ""
+    ticket = ticket + "TIENDA LA ESQUINA\n"
+    ticket = ticket + "----------------------------\n"
+    ticket = ticket + "Folio: " + str(venta["folio"]) + "\n"
+    ticket = ticket + venta["nombre"] + " x" + str(cantidad) + "\n"
+    ticket = ticket + "Subtotal: $" + str(venta["subtotal"]) + "\n"
+    if descuento > 0:
+        ticket = ticket + "Descuento: -$" + str(venta["descuento"]) + "\n"
+    ticket = ticket + "IVA: $" + str(venta["impuesto"]) + "\n"
+    ticket = ticket + "TOTAL: $" + str(venta["total"]) + "\n"
+    return ticket
 
 
 def registrar_venta(codigo, cantidad, cliente=""):
     """Registra una venta completa.
 
-    Esta funcion hace de todo: valida los datos, calcula descuentos e
-    impuestos, descuenta el stock, genera el folio, arma el ticket en
-    texto y guarda el registro en la lista de ventas. Si algo falla
-    regresa None y deja el motivo en ultimo_error.
+    Valida los datos, calcula descuentos e impuestos, descuenta el stock,
+    genera el folio, arma el ticket en texto y guarda el registro en la
+    lista de ventas. Si algo falla regresa None y deja el motivo en
+    ultimo_error.
     """
-    global contadorVentas, ultimo_error
-    temp2 = None
-    if codigo is not None and codigo != "":
-        if codigo in INVENTARIO:
-            if cantidad is not None and cantidad > 0:
-                if INVENTARIO[codigo]["stock"] >= cantidad:
-                    temp2 = INVENTARIO[codigo]
-                else:
-                    ultimo_error = "stock insuficiente"
-                    return None
-            else:
-                ultimo_error = "cantidad invalida"
-                return None
-        else:
-            ultimo_error = "producto no existe"
-            return None
-    else:
-        ultimo_error = "codigo vacio"
+    global contador_ventas
+    producto = _validar_venta(codigo, cantidad)
+    if producto is None:
         return None
     # calculo del subtotal
-    aux = temp2["precio"] * cantidad
-    # descuentos por volumen de compra
-    desc = 0
-    if aux >= 1000:
-        desc = aux * 0.10
-    else:
-        if aux >= 500:
-            desc = aux * 0.05
-        else:
-            desc = 0
-    # los clientes cuyo codigo empieza con VIP tienen un extra,
-    # pero solo si su compra (ya con descuento) pasa de cierto monto
-    if cliente != "" and cliente is not None:
-        if len(cliente) >= 3:
-            if cliente[0:3] == "VIP":
-                if aux - desc > 200:
-                    desc = desc + aux * 0.02
-    base = aux - desc
-    impuesto = base * 0.16
-    total = round(base + impuesto, 2)
+    subtotal = producto["precio"] * cantidad
+    # descuentos (volumen + VIP) e IVA
+    descuento, impuesto, total = formulas.calcular_montos(subtotal, cliente)
     # descontar del inventario
-    temp2["stock"] = temp2["stock"] - cantidad
-    contadorVentas = contadorVentas + 1
-    venta = {}
-    venta["folio"] = contadorVentas
-    venta["codigo"] = codigo
-    venta["nombre"] = temp2["nombre"]
-    venta["cantidad"] = cantidad
-    venta["subtotal"] = round(aux, 2)
-    venta["descuento"] = round(desc, 2)
-    venta["impuesto"] = round(impuesto, 2)
-    venta["total"] = total
-    venta["cliente"] = cliente
-    venta["fecha"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    # armar el ticket en texto plano
-    t = ""
-    t = t + "TIENDA LA ESQUINA\n"
-    t = t + "----------------------------\n"
-    t = t + "Folio: " + str(venta["folio"]) + "\n"
-    t = t + venta["nombre"] + " x" + str(cantidad) + "\n"
-    t = t + "Subtotal: $" + str(venta["subtotal"]) + "\n"
-    if desc > 0:
-        t = t + "Descuento: -$" + str(venta["descuento"]) + "\n"
-    t = t + "IVA: $" + str(venta["impuesto"]) + "\n"
-    t = t + "TOTAL: $" + str(venta["total"]) + "\n"
-    venta["ticket"] = t
+    producto["stock"] = producto["stock"] - cantidad
+    contador_ventas = contador_ventas + 1
+    venta = _armar_venta(
+        contador_ventas, codigo, producto, cantidad, cliente,
+        (subtotal, descuento, impuesto, total),
+    )
+    venta["ticket"] = _armar_ticket(venta, cantidad, descuento)
     VENTAS.append(venta)
     return venta
 
@@ -170,29 +183,7 @@ def cotizar(codigo, cantidad):
     if cantidad is None or cantidad <= 0:
         ultimo_error = "cantidad invalida"
         return None
-    aux = INVENTARIO[codigo]["precio"] * cantidad
-    desc = 0
-    if aux >= 1000:
-        desc = aux * 0.10
-    else:
-        if aux >= 500:
-            desc = aux * 0.05
-    base = aux - desc
-    total = base + base * 0.16
-    return round(total, 2)
-
-
-def calcular_descuento_viejo(monto):
-    # NOTA: esta era la formula de descuentos que se uso hasta 2023,
-    # ya nadie la llama pero la dejamos por si acaso
-    if monto > 800:
-        return monto * 0.08
-    return 0
-
-
-# def exportar_txt(ruta):
-#     f = open(ruta, "w")
-#     for k in INVENTARIO:
-#         f.write(k + " - " + str(INVENTARIO[k]["stock"]) + "\n")
-#     f.close()
-#     return True
+    subtotal = INVENTARIO[codigo]["precio"] * cantidad
+    # la cotizacion no aplica el descuento VIP (no se pasa cliente)
+    _, _, total = formulas.calcular_montos(subtotal)
+    return total
