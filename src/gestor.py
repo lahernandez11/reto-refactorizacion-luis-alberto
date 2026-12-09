@@ -93,25 +93,19 @@ def _validar_venta(codigo, cantidad):
     None y deja el motivo en ultimo_error.
     """
     global ultimo_error
-    temp2 = None
-    if codigo is not None and codigo != "":
-        if codigo in INVENTARIO:
-            if cantidad is not None and cantidad > 0:
-                if INVENTARIO[codigo]["stock"] >= cantidad:
-                    temp2 = INVENTARIO[codigo]
-                else:
-                    ultimo_error = "stock insuficiente"
-                    return None
-            else:
-                ultimo_error = "cantidad invalida"
-                return None
-        else:
+    # los casos se revisan en orden: el primero que coincide decide el error
+    match codigo, cantidad:
+        case (None | ""), _:
+            ultimo_error = "codigo vacio"
+        case _ if codigo not in INVENTARIO:
             ultimo_error = "producto no existe"
-            return None
-    else:
-        ultimo_error = "codigo vacio"
-        return None
-    return temp2
+        case _ if cantidad is None or not cantidad > 0:
+            ultimo_error = "cantidad invalida"
+        case _ if INVENTARIO[codigo]["stock"] < cantidad:
+            ultimo_error = "stock insuficiente"
+        case _:
+            return INVENTARIO[codigo]
+    return None
 
 
 def _armar_venta(folio, codigo, producto, cantidad, cliente, montos):

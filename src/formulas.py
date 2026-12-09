@@ -37,13 +37,16 @@ def calcular_descuento_vip(subtotal, descuento, cliente):
     Los clientes cuyo codigo empieza con VIP tienen un extra, pero solo si
     su compra (ya con descuento) pasa de cierto monto.
     """
-    largo_prefijo_vip = len(PREFIJO_CLIENTE_VIP)
-    if cliente != "" and cliente is not None:
-        if len(cliente) >= largo_prefijo_vip:
-            if cliente[0:largo_prefijo_vip] == PREFIJO_CLIENTE_VIP:
-                if subtotal - descuento > MONTO_MINIMO_DESCUENTO_VIP:
-                    return subtotal * PORCENTAJE_DESCUENTO_VIP
-    return 0
+    match cliente:
+        case None | "":
+            return 0
+        case _ if (
+            cliente.startswith(PREFIJO_CLIENTE_VIP)
+            and subtotal - descuento > MONTO_MINIMO_DESCUENTO_VIP
+        ):
+            return subtotal * PORCENTAJE_DESCUENTO_VIP
+        case _:
+            return 0
 
 
 def calcular_iva(base):
