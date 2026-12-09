@@ -1,22 +1,36 @@
 # Entornos virtuales
 .venv/
 venv/
+env/
 
-# Cachés y bytecode
+# Cachés y bytecode de Python
 __pycache__/
 *.pyc
+*.pyo
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
 *.egg-info/
+build/
+dist/
 
-# Configuración de editores
+# Configuración de editores y archivos del sistema
 .vscode/
 .idea/
+.DS_Store
+Thumbs.db
 
 # Historial de git
 .git/
 
-# Datos generados por la app (exportes viejos de reportes/gestor)
+# Secretos y variables de entorno
+.env
+.env.*
+
+# Logs y datos generados por la app (exportes de reportes/inventario)
+*.log
 *.csv
 *.txt
 !requirements.txt
