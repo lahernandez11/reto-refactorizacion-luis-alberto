@@ -8,6 +8,24 @@ lo fueron parchando varias personas, asi que hay de todo un poco.
 from datetime import datetime
 
 # ---------------------------------------------------------------
+# Reglas de negocio: descuentos, impuestos y clientes VIP
+# ---------------------------------------------------------------
+# Descuento por volumen: se aplica segun el subtotal de la compra
+MONTO_MINIMO_DESCUENTO_MAYOR = 1000
+PORCENTAJE_DESCUENTO_MAYOR = 0.10
+MONTO_MINIMO_DESCUENTO_MENOR = 500
+PORCENTAJE_DESCUENTO_MENOR = 0.05
+
+# Clientes VIP: descuento extra si la compra ya descontada supera el minimo
+PREFIJO_CLIENTE_VIP = "VIP"
+MONTO_MINIMO_DESCUENTO_VIP = 200
+PORCENTAJE_DESCUENTO_VIP = 0.02
+
+TASA_IVA = 0.16
+DECIMALES_DINERO = 2
+FORMATO_FECHA_VENTA = "%Y-%m-%d %H:%M:%S"
+
+# ---------------------------------------------------------------
 # Estado global de la aplicacion (inventario, ventas y contadores)
 # ---------------------------------------------------------------
 INVENTARIO = {}
@@ -113,23 +131,24 @@ def registrar_venta(codigo, cantidad, cliente=""):
     aux = temp2["precio"] * cantidad
     # descuentos por volumen de compra
     desc = 0
-    if aux >= 1000:
-        desc = aux * 0.10
+    if aux >= MONTO_MINIMO_DESCUENTO_MAYOR:
+        desc = aux * PORCENTAJE_DESCUENTO_MAYOR
     else:
-        if aux >= 500:
-            desc = aux * 0.05
+        if aux >= MONTO_MINIMO_DESCUENTO_MENOR:
+            desc = aux * PORCENTAJE_DESCUENTO_MENOR
         else:
             desc = 0
     # los clientes cuyo codigo empieza con VIP tienen un extra,
     # pero solo si su compra (ya con descuento) pasa de cierto monto
+    largo_prefijo_vip = len(PREFIJO_CLIENTE_VIP)
     if cliente != "" and cliente is not None:
-        if len(cliente) >= 3:
-            if cliente[0:3] == "VIP":
-                if aux - desc > 200:
-                    desc = desc + aux * 0.02
+        if len(cliente) >= largo_prefijo_vip:
+            if cliente[0:largo_prefijo_vip] == PREFIJO_CLIENTE_VIP:
+                if aux - desc > MONTO_MINIMO_DESCUENTO_VIP:
+                    desc = desc + aux * PORCENTAJE_DESCUENTO_VIP
     base = aux - desc
-    impuesto = base * 0.16
-    total = round(base + impuesto, 2)
+    impuesto = base * TASA_IVA
+    total = round(base + impuesto, DECIMALES_DINERO)
     # descontar del inventario
     temp2["stock"] = temp2["stock"] - cantidad
     contadorVentas = contadorVentas + 1
@@ -138,12 +157,12 @@ def registrar_venta(codigo, cantidad, cliente=""):
     venta["codigo"] = codigo
     venta["nombre"] = temp2["nombre"]
     venta["cantidad"] = cantidad
-    venta["subtotal"] = round(aux, 2)
-    venta["descuento"] = round(desc, 2)
-    venta["impuesto"] = round(impuesto, 2)
+    venta["subtotal"] = round(aux, DECIMALES_DINERO)
+    venta["descuento"] = round(desc, DECIMALES_DINERO)
+    venta["impuesto"] = round(impuesto, DECIMALES_DINERO)
     venta["total"] = total
     venta["cliente"] = cliente
-    venta["fecha"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    venta["fecha"] = datetime.now().strftime(FORMATO_FECHA_VENTA)
     # armar el ticket en texto plano
     t = ""
     t = t + "TIENDA LA ESQUINA\n"
@@ -171,11 +190,11 @@ def cotizar(codigo, cantidad):
         return None
     aux = INVENTARIO[codigo]["precio"] * cantidad
     desc = 0
-    if aux >= 1000:
-        desc = aux * 0.10
+    if aux >= MONTO_MINIMO_DESCUENTO_MAYOR:
+        desc = aux * PORCENTAJE_DESCUENTO_MAYOR
     else:
-        if aux >= 500:
-            desc = aux * 0.05
+        if aux >= MONTO_MINIMO_DESCUENTO_MENOR:
+            desc = aux * PORCENTAJE_DESCUENTO_MENOR
     base = aux - desc
-    total = base + base * 0.16
-    return round(total, 2)
+    total = base + base * TASA_IVA
+    return round(total, DECIMALES_DINERO)

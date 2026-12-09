@@ -6,6 +6,9 @@ import os
 
 import gestor
 
+# Espacios de sangria al escribir el archivo JSON (legible para humanos)
+SANGRIA_JSON = 2
+
 
 def guardar_datos(ruta):
     """Guarda el inventario, las ventas y el folio actual en un JSON."""
@@ -14,7 +17,7 @@ def guardar_datos(ruta):
     d["ventas"] = gestor.VENTAS
     d["contador"] = gestor.contadorVentas
     f = open(ruta, "w", encoding="utf-8")
-    json.dump(d, f, indent=2, ensure_ascii=False)
+    json.dump(d, f, indent=SANGRIA_JSON, ensure_ascii=False)
     f.close()
     return True
 

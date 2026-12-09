@@ -3,17 +3,22 @@
 
 import gestor
 
+# Por debajo de este numero de unidades un producto se marca como stock bajo
+STOCK_MINIMO = 5
+# Cuantos productos muestra por defecto el reporte de mas vendidos
+CANTIDAD_MAS_VENDIDOS = 3
+
 
 def hacer_cosa(v):
     # le da formato de dinero al numero
-    return "$" + str(round(v, 2))
+    return "$" + str(round(v, gestor.DECIMALES_DINERO))
 
 
 def productos_stock_bajo():
     """Regresa la lista de productos con stock por debajo del minimo."""
     temp2 = []
     for k in gestor.INVENTARIO:
-        if gestor.INVENTARIO[k]["stock"] < 5:
+        if gestor.INVENTARIO[k]["stock"] < STOCK_MINIMO:
             temp2.append(gestor.INVENTARIO[k])
     return temp2
 
@@ -26,7 +31,7 @@ def reporte_inventario():
         p = gestor.INVENTARIO[k]
         linea = p["codigo"] + " | " + p["nombre"] + " | "
         linea = linea + hacer_cosa(p["precio"]) + " | stock: " + str(p["stock"])
-        if p["stock"] < 5:
+        if p["stock"] < STOCK_MINIMO:
             linea = linea + "  <-- STOCK BAJO"
         s = s + linea + "\n"
         aux = aux + p["precio"] * p["stock"]
@@ -40,10 +45,10 @@ def total_vendido():
     t = 0
     for v in gestor.VENTAS:
         t = t + v["total"]
-    return round(t, 2)
+    return round(t, gestor.DECIMALES_DINERO)
 
 
-def mas_vendidos(n=3):
+def mas_vendidos(n=CANTIDAD_MAS_VENDIDOS):
     """Regresa los n productos mas vendidos como lista de (codigo, unidades)."""
     aux = {}
     for v in gestor.VENTAS:
