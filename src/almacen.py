@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Persistencia del gestor: carga y guardado de datos en JSON."""
 
 import json
@@ -32,7 +31,7 @@ def cargar_datos(ruta):
     # ValueError cubre JSON mal formado (json.JSONDecodeError) y archivos
     # que no son UTF-8 valido (UnicodeDecodeError)
     try:
-        with open(ruta, "r", encoding="utf-8") as archivo:
+        with open(ruta, encoding="utf-8") as archivo:
             datos = json.load(archivo)
     except ValueError:
         gestor.ultimo_error = "archivo corrupto"
