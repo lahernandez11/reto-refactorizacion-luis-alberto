@@ -16,16 +16,16 @@ FORMATO_FECHA_VENTA = "%Y-%m-%d %H:%M:%S"
 # ---------------------------------------------------------------
 INVENTARIO = {}
 VENTAS = []
-contadorVentas = 0
+contador_ventas = 0
 ultimo_error = ""
 
 
 def reiniciar_sistema():
     """Borra todo el estado del sistema (inventario, ventas y folios)."""
-    global contadorVentas, ultimo_error
+    global contador_ventas, ultimo_error
     INVENTARIO.clear()
     VENTAS.clear()
-    contadorVentas = 0
+    contador_ventas = 0
     ultimo_error = ""
 
 
@@ -44,12 +44,12 @@ def agregarProducto(codigo, nombre, precio, stock):
     if stock < 0:
         ultimo_error = "stock invalido"
         return False
-    x = {}
-    x["codigo"] = codigo
-    x["nombre"] = nombre
-    x["precio"] = precio
-    x["stock"] = stock
-    INVENTARIO[codigo] = x
+    producto = {}
+    producto["codigo"] = codigo
+    producto["nombre"] = nombre
+    producto["precio"] = precio
+    producto["stock"] = stock
+    INVENTARIO[codigo] = producto
     return True
 
 
@@ -69,21 +69,21 @@ def actualizar_stock(codigo, cantidad):
     if codigo not in INVENTARIO:
         ultimo_error = "producto no existe"
         return False
-    aux = INVENTARIO[codigo]["stock"] + cantidad
-    if aux < 0:
+    nuevo_stock = INVENTARIO[codigo]["stock"] + cantidad
+    if nuevo_stock < 0:
         ultimo_error = "el stock no puede quedar negativo"
         return False
-    INVENTARIO[codigo]["stock"] = aux
+    INVENTARIO[codigo]["stock"] = nuevo_stock
     return True
 
 
 def buscarProducto(texto):
     # busca productos cuyo nombre contenga el texto (sin importar mayusculas)
-    temp2 = []
-    for k in INVENTARIO:
-        if texto.lower() in INVENTARIO[k]["nombre"].lower():
-            temp2.append(INVENTARIO[k])
-    return temp2
+    resultados = []
+    for codigo in INVENTARIO:
+        if texto.lower() in INVENTARIO[codigo]["nombre"].lower():
+            resultados.append(INVENTARIO[codigo])
+    return resultados
 
 
 def _validar_venta(codigo, cantidad):
@@ -113,14 +113,14 @@ def _armar_venta(folio, codigo, producto, cantidad, cliente, montos):
 
     montos es la tupla (subtotal, descuento, impuesto, total).
     """
-    aux, desc, impuesto, total = montos
+    subtotal, descuento, impuesto, total = montos
     venta = {}
     venta["folio"] = folio
     venta["codigo"] = codigo
     venta["nombre"] = producto["nombre"]
     venta["cantidad"] = cantidad
-    venta["subtotal"] = round(aux, formulas.DECIMALES_DINERO)
-    venta["descuento"] = round(desc, formulas.DECIMALES_DINERO)
+    venta["subtotal"] = round(subtotal, formulas.DECIMALES_DINERO)
+    venta["descuento"] = round(descuento, formulas.DECIMALES_DINERO)
     venta["impuesto"] = round(impuesto, formulas.DECIMALES_DINERO)
     venta["total"] = total
     venta["cliente"] = cliente
@@ -128,23 +128,23 @@ def _armar_venta(folio, codigo, producto, cantidad, cliente, montos):
     return venta
 
 
-def _armar_ticket(venta, cantidad, desc):
+def _armar_ticket(venta, cantidad, descuento):
     """Arma el ticket en texto plano de una venta.
 
-    desc es el descuento sin redondear: la linea de descuento solo se
+    descuento es el descuento sin redondear: la linea de descuento solo se
     imprime si es mayor que cero.
     """
-    t = ""
-    t = t + "TIENDA LA ESQUINA\n"
-    t = t + "----------------------------\n"
-    t = t + "Folio: " + str(venta["folio"]) + "\n"
-    t = t + venta["nombre"] + " x" + str(cantidad) + "\n"
-    t = t + "Subtotal: $" + str(venta["subtotal"]) + "\n"
-    if desc > 0:
-        t = t + "Descuento: -$" + str(venta["descuento"]) + "\n"
-    t = t + "IVA: $" + str(venta["impuesto"]) + "\n"
-    t = t + "TOTAL: $" + str(venta["total"]) + "\n"
-    return t
+    ticket = ""
+    ticket = ticket + "TIENDA LA ESQUINA\n"
+    ticket = ticket + "----------------------------\n"
+    ticket = ticket + "Folio: " + str(venta["folio"]) + "\n"
+    ticket = ticket + venta["nombre"] + " x" + str(cantidad) + "\n"
+    ticket = ticket + "Subtotal: $" + str(venta["subtotal"]) + "\n"
+    if descuento > 0:
+        ticket = ticket + "Descuento: -$" + str(venta["descuento"]) + "\n"
+    ticket = ticket + "IVA: $" + str(venta["impuesto"]) + "\n"
+    ticket = ticket + "TOTAL: $" + str(venta["total"]) + "\n"
+    return ticket
 
 
 def registrar_venta(codigo, cantidad, cliente=""):
@@ -155,22 +155,22 @@ def registrar_venta(codigo, cantidad, cliente=""):
     lista de ventas. Si algo falla regresa None y deja el motivo en
     ultimo_error.
     """
-    global contadorVentas
-    temp2 = _validar_venta(codigo, cantidad)
-    if temp2 is None:
+    global contador_ventas
+    producto = _validar_venta(codigo, cantidad)
+    if producto is None:
         return None
     # calculo del subtotal
-    aux = temp2["precio"] * cantidad
+    subtotal = producto["precio"] * cantidad
     # descuentos (volumen + VIP) e IVA
-    desc, impuesto, total = formulas.calcular_montos(aux, cliente)
+    descuento, impuesto, total = formulas.calcular_montos(subtotal, cliente)
     # descontar del inventario
-    temp2["stock"] = temp2["stock"] - cantidad
-    contadorVentas = contadorVentas + 1
+    producto["stock"] = producto["stock"] - cantidad
+    contador_ventas = contador_ventas + 1
     venta = _armar_venta(
-        contadorVentas, codigo, temp2, cantidad, cliente,
-        (aux, desc, impuesto, total),
+        contador_ventas, codigo, producto, cantidad, cliente,
+        (subtotal, descuento, impuesto, total),
     )
-    venta["ticket"] = _armar_ticket(venta, cantidad, desc)
+    venta["ticket"] = _armar_ticket(venta, cantidad, descuento)
     VENTAS.append(venta)
     return venta
 
@@ -184,7 +184,7 @@ def cotizar(codigo, cantidad):
     if cantidad is None or cantidad <= 0:
         ultimo_error = "cantidad invalida"
         return None
-    aux = INVENTARIO[codigo]["precio"] * cantidad
+    subtotal = INVENTARIO[codigo]["precio"] * cantidad
     # la cotizacion no aplica el descuento VIP (no se pasa cliente)
-    _, _, total = formulas.calcular_montos(aux)
+    _, _, total = formulas.calcular_montos(subtotal)
     return total
