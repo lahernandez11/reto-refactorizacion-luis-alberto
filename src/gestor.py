@@ -86,15 +86,13 @@ def buscarProducto(texto):
     return temp2
 
 
-def registrar_venta(codigo, cantidad, cliente=""):
-    """Registra una venta completa.
+def _validar_venta(codigo, cantidad):
+    """Valida los datos de una venta.
 
-    Esta funcion hace de todo: valida los datos, calcula descuentos e
-    impuestos, descuenta el stock, genera el folio, arma el ticket en
-    texto y guarda el registro en la lista de ventas. Si algo falla
-    regresa None y deja el motivo en ultimo_error.
+    Regresa el producto del inventario si la venta procede; si no, regresa
+    None y deja el motivo en ultimo_error.
     """
-    global contadorVentas, ultimo_error
+    global ultimo_error
     temp2 = None
     if codigo is not None and codigo != "":
         if codigo in INVENTARIO:
@@ -113,17 +111,19 @@ def registrar_venta(codigo, cantidad, cliente=""):
     else:
         ultimo_error = "codigo vacio"
         return None
-    # calculo del subtotal
-    aux = temp2["precio"] * cantidad
-    # descuentos (volumen + VIP) e IVA
-    desc, impuesto, total = formulas.calcular_montos(aux, cliente)
-    # descontar del inventario
-    temp2["stock"] = temp2["stock"] - cantidad
-    contadorVentas = contadorVentas + 1
+    return temp2
+
+
+def _armar_venta(folio, codigo, producto, cantidad, cliente, montos):
+    """Arma el registro (dict) de una venta con sus montos redondeados.
+
+    montos es la tupla (subtotal, descuento, impuesto, total).
+    """
+    aux, desc, impuesto, total = montos
     venta = {}
-    venta["folio"] = contadorVentas
+    venta["folio"] = folio
     venta["codigo"] = codigo
-    venta["nombre"] = temp2["nombre"]
+    venta["nombre"] = producto["nombre"]
     venta["cantidad"] = cantidad
     venta["subtotal"] = round(aux, formulas.DECIMALES_DINERO)
     venta["descuento"] = round(desc, formulas.DECIMALES_DINERO)
@@ -131,7 +131,15 @@ def registrar_venta(codigo, cantidad, cliente=""):
     venta["total"] = total
     venta["cliente"] = cliente
     venta["fecha"] = datetime.now().strftime(FORMATO_FECHA_VENTA)
-    # armar el ticket en texto plano
+    return venta
+
+
+def _armar_ticket(venta, cantidad, desc):
+    """Arma el ticket en texto plano de una venta.
+
+    desc es el descuento sin redondear: la linea de descuento solo se
+    imprime si es mayor que cero.
+    """
     t = ""
     t = t + "TIENDA LA ESQUINA\n"
     t = t + "----------------------------\n"
@@ -142,7 +150,33 @@ def registrar_venta(codigo, cantidad, cliente=""):
         t = t + "Descuento: -$" + str(venta["descuento"]) + "\n"
     t = t + "IVA: $" + str(venta["impuesto"]) + "\n"
     t = t + "TOTAL: $" + str(venta["total"]) + "\n"
-    venta["ticket"] = t
+    return t
+
+
+def registrar_venta(codigo, cantidad, cliente=""):
+    """Registra una venta completa.
+
+    Valida los datos, calcula descuentos e impuestos, descuenta el stock,
+    genera el folio, arma el ticket en texto y guarda el registro en la
+    lista de ventas. Si algo falla regresa None y deja el motivo en
+    ultimo_error.
+    """
+    global contadorVentas
+    temp2 = _validar_venta(codigo, cantidad)
+    if temp2 is None:
+        return None
+    # calculo del subtotal
+    aux = temp2["precio"] * cantidad
+    # descuentos (volumen + VIP) e IVA
+    desc, impuesto, total = formulas.calcular_montos(aux, cliente)
+    # descontar del inventario
+    temp2["stock"] = temp2["stock"] - cantidad
+    contadorVentas = contadorVentas + 1
+    venta = _armar_venta(
+        contadorVentas, codigo, temp2, cantidad, cliente,
+        (aux, desc, impuesto, total),
+    )
+    venta["ticket"] = _armar_ticket(venta, cantidad, desc)
     VENTAS.append(venta)
     return venta
 
